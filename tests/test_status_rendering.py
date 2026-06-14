@@ -80,7 +80,7 @@ def _render_payload() -> tuple[str, dict[str, object]]:
 
 def test_background_paws_stay_inside_card() -> None:
     html = (ROOT / "templates/main.html").read_text(encoding="utf-8-sig")
-    card_start = html.index('<div class="card">')
+    card_start = html.index('<div class="card')
     card_end = html.index("{% endmacro %}")
 
     for class_name in (
@@ -115,6 +115,8 @@ def test_rendered_template_contains_paw_decorations() -> None:
     )
 
     assert 'class="card"' in rendered
+    assert 'class="header"' in rendered
+    assert 'class="card card-no-banner"' not in rendered
     assert rendered.count("bg-") >= 4
 
 
@@ -169,7 +171,9 @@ def test_rendered_template_supports_multiple_cards() -> None:
     )
 
     assert 'class="cards-container cards-combined"' in rendered
-    assert rendered.count('class="card"') == 2
+    assert rendered.count('<div class="card">') == 1
+    assert rendered.count('<div class="card card-no-banner">') == 1
+    assert rendered.count('class="header"') == 1
 
 
 @pytest.mark.asyncio

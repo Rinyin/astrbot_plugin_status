@@ -7,12 +7,14 @@
     {{ css_style | safe }}
 </head>
 <body>
-{% macro status_card(card_bot_name, card_metrics, card_cpu_name, card_os_name, card_project_version, card_plugin_count, card_upload_speed, card_download_speed, card_dashboard_name, card_uptime, card_error_message='', card_version_label='Version', card_plugin_label='Plugins', card_plugin_suffix=' loaded') %}
-<div class="card">
+{% macro status_card(card_bot_name, card_metrics, card_cpu_name, card_os_name, card_project_version, card_plugin_count, card_upload_speed, card_download_speed, card_dashboard_name, card_uptime, card_error_message='', card_version_label='Version', card_plugin_label='Plugins', card_plugin_suffix=' loaded', show_header=True) %}
+<div class="card{% if not show_header %} card-no-banner{% endif %}">
+    {% if show_header %}
     <div class="header">
         <div class="top-banner"></div>
     </div>
-    <div class="main-content">
+    {% endif %}
+    <div class="main-content{% if not show_header %} main-content-no-banner{% endif %}">
         <div class="bot-info-header">
             <div class="bot-title-group">
                 <div><span class="nickname">{{ card_bot_name }}</span></div>
@@ -68,7 +70,7 @@
 {% if cards is defined and cards %}
 <div class="cards-container {{ layout_class | default('') }}">
     {% for card in cards %}
-    {{ status_card(card.bot_name, card.metrics, card.cpu_name, card.os_name, card.project_version, card.plugin_count, card.upload_speed, card.download_speed, card.dashboard_name, card.uptime, card.error_message, card.version_label, card.plugin_label, card.plugin_suffix) }}
+    {{ status_card(card.bot_name, card.metrics, card.cpu_name, card.os_name, card.project_version, card.plugin_count, card.upload_speed, card.download_speed, card.dashboard_name, card.uptime, card.error_message, card.version_label, card.plugin_label, card.plugin_suffix, loop.first) }}
     {% endfor %}
 </div>
 {% else %}

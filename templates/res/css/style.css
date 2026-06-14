@@ -78,6 +78,18 @@ body {
     gap: 20px;
 }
 
+.cards-combined {
+    gap: 0;
+}
+
+.cards-combined .card {
+    box-shadow: none;
+}
+
+.card-no-banner {
+    padding-top: 36px;
+}
+
 /* --- 头部波浪形裁剪 --- */
 .header {
     height: 280px;
@@ -117,6 +129,10 @@ body {
     z-index: 2;
 }
 
+.main-content-no-banner {
+    margin-top: 0;
+}
+
 /* --- Bot 信息和头像 --- */
 .bot-info-header {
     display: flex;
@@ -125,6 +141,10 @@ body {
     height: 100px;
     margin-top: 40px;
     /* 调整：减少底部间距，让状态列表更靠近 */
+}
+
+.main-content-no-banner .bot-info-header {
+    margin-top: 0;
 }
 
 .bot-title-group {
