@@ -8,8 +8,9 @@ main.py
   -> core.HtmlRender
        -> core.BotIdentityResolver
        -> core.SystemDataSource
+       -> core.RemoteSystemDataSource
        -> core.utils
-       -> core.models.StatusPayload
+       -> core.models.StatusCard / StatusPayload
        -> AstrBot html_render()
   -> core.StatusService
        -> AstrBot LLM provider
@@ -33,7 +34,7 @@ main.py
 - 处理 `/status`、`/状态` 的流程分支
 - 处理 `astrbot_get_system_status` tool 的发送和返回
 - 根据配置解析 provider，并区分配置缺失、模型超时和异常
-- 调用 `HtmlRender` 获取状态图 URL 和文本摘要，但不直接拼接渲染数据
+- 调用 `HtmlRender` 获取一张或多张状态图 URL 和文本摘要，但不直接拼接渲染数据
 
 ## `core/html_render.py`
 
@@ -42,8 +43,9 @@ main.py
 - 管理模板、CSS、默认 Banner 和角色图片资源路径
 - 调用 `BotIdentityResolver` 解析状态卡片展示的机器人名称
 - 调用 `SystemDataSource` 采集状态指标
-- 构建 `StatusPayload` 和 LLM tool 文本摘要
-- 调用 AstrBot `html_render()` 生成图片 URL
+- 按配置调用 `RemoteSystemDataSource` 采集远程服务器状态
+- 构建 `StatusCard`、`StatusPayload` 和 LLM tool 文本摘要
+- 调用 AstrBot `html_render()` 生成一张组合图片或多张独立图片 URL
 
 ## `core/data_source.py`
 
@@ -60,12 +62,22 @@ macOS 的 CPU 详情名称优先从 `system_profiler SPHardwareDataType` 的 `Ch
 
 网络速度是基于两次采样之间的差值计算的，因此首次调用通常返回 `0.0`。
 
+## `core/remote_data_source.py`
+
+`RemoteSystemDataSource` 负责通过 SSH 采集远程 Linux 服务器状态：
+
+- 连接方式支持 SSH key 和密码，密码、私钥口令可从环境变量读取。
+- 远程命令只读取 `/proc`、`df`、`uname`、`hostname` 等状态信息，不要求远程安装 Python 或 psutil。
+- 多台服务器按 `remote_status_max_concurrency` 并发采集。
+- 单台远程服务器失败时返回错误 `StatusCard`，不影响本机状态或其他远程服务器。
+- host key 校验默认开启；`strict_host_key=false` 时由 asyncssh 关闭校验，适合临时内网环境。
+
 `HtmlRender.build_render_data()` 负责把模板、CSS、图片资源和系统数据组装为：
 
 - HTML 模板文本
 - `StatusPayload`
 
-它不负责发送消息；对外业务代码通过 `HtmlRender.render_status_image()` 和 `HtmlRender.build_status_text()` 使用渲染能力，不直接拼接状态图数据。状态图 payload 中的机器人名称会按 `core.constants.MAX_RENDERED_BOT_NAME_LENGTH` 做中间省略，文本摘要仍使用完整名称。
+它不负责发送消息；对外业务代码通过 `HtmlRender.render_status_image()`、`HtmlRender.render_status_images()`、`HtmlRender.render_status_images_with_cards()` 和 `HtmlRender.build_status_text()` 使用渲染能力，不直接拼接状态图数据。状态图 payload 中的机器人名称或服务器名称会按 `core.constants.MAX_RENDERED_BOT_NAME_LENGTH` 做中间省略，文本摘要仍使用完整名称。
 
 ## `core/utils.py`
 
@@ -85,6 +97,8 @@ macOS 的 CPU 详情名称优先从 `system_profiler SPHardwareDataType` 的 `Ch
 
 `auto_use_current_name` 的语义是解析机器人自身名称或标识，用于状态卡片中的机器人名称展示。平台适配器无法提供机器人显示名时，名称解析应回退到 `event.get_platform_id()`，仍不可用时回退到手动配置的 `bot_name`；该配置不应解析为命令发送者名称。
 
+远程服务器配置由 `RemoteStatusConfig` 和 `RemoteServerConfig` 表示。用户入口是 `remote_servers` 表单槽位；业务流程只读取 `ConfigManager.remote_status`。
+
 ## `core/bot_identity_resolver.py`
 
 `BotIdentityResolver` 负责按当前事件和平台实例解析机器人自身显示名。它通过 `Context.get_platform_inst(event.get_platform_id())` 优先定位当前平台实例，并按白名单读取 `kook`、`mattermost`、`misskey`、`discord`、`telegram` 的可用机器人昵称或账号标识；`aiocqhttp` 使用 OneBot `get_login_info.nickname` 动态获取机器人昵称。取不到时回退到 `event.get_platform_id()`，再取不到时回退到 `ConfigManager.bot_name`。
@@ -100,21 +114,25 @@ AstrBot 的 OneBot v11 平台标识是 `aiocqhttp`，不是 `aiohttpcq`；文档
 ## 渲染链路
 
 1. 命令或 tool handler 进入 `StatusService`
-2. `StatusService` 调用 `HtmlRender.render_status_image()`
-3. `HtmlRender` 使用 `SystemDataSource` 拼接 HTML 与 payload
-4. `HtmlRender` 调用 AstrBot `html_render()` 生成图片 URL
-5. 命令路径返回图片；LLM tool 路径发送图片并通过 `HtmlRender.build_status_text()` 返回文本状态摘要
+2. `StatusService` 调用 `HtmlRender.render_status_images_with_cards()`
+3. `HtmlRender` 使用 `SystemDataSource` 构建本机 `StatusCard`
+4. 开启远程状态时，`HtmlRender` 使用 `RemoteSystemDataSource` 构建远程 `StatusCard`
+5. `combined` 模式把多张卡片放入同一个 `StatusPayload` 渲染为一张图
+6. `separate` 模式为每张 `StatusCard` 分别构建 `StatusPayload` 并渲染多张图
+7. 命令路径返回图片；LLM tool 路径发送图片并通过同一批 `StatusCard` 返回文本状态摘要
 
 ## 模板边界
 
 `templates/main.html` 的背景 paw SVG 必须保留在 `.card` 内部，由 `.card { overflow: hidden; }` 负责裁剪。不要把这些绝对定位装饰元素移到 `.card` 外面，否则 AstrBot/T2I 的 full-page 截图会把它们计入页面滚动高度，导致状态卡片底部出现大块留白。
 
+多服务器渲染通过 `templates/main.html` 内部的 `status_card` macro 复用同一张卡片结构。`cards-container` 只负责纵向排列多张卡片，不应改变单张 `.card` 的固定宽度。
+
 ## LLM 分析链路
 
 开启 `enable_llm_analysis` 后，`/status` 会：
 
-1. 先发送状态图片
-2. 使用 `vision_provider_id` 或全局图片描述模型识别图片
+1. 先发送状态图片；`separate` 模式会依次发送多张图片
+2. 使用 `vision_provider_id` 或全局图片描述模型识别已生成的图片列表
 3. 使用 `comment_provider_id` 或当前会话模型生成文字总结
 4. 视觉模型未配置、返回空结果或超时时，向用户返回明确提示
 

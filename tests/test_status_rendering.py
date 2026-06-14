@@ -26,14 +26,17 @@ create_core_package(PACKAGE_NAME)
 
 load_core_module(PACKAGE_NAME, "constants")
 load_core_module(PACKAGE_NAME, "logger")
-load_core_module(PACKAGE_NAME, "models")
+models_module = load_core_module(PACKAGE_NAME, "models")
 load_core_module(PACKAGE_NAME, "utils")
 load_core_module(PACKAGE_NAME, "data_source")
 load_core_module(PACKAGE_NAME, "config_manager")
+load_core_module(PACKAGE_NAME, "remote_data_source")
 load_core_module(PACKAGE_NAME, "bot_identity_resolver")
 html_render_module = load_core_module(PACKAGE_NAME, "html_render")
 
 HtmlRender = html_render_module.HtmlRender
+Metric = models_module.Metric
+StatusCard = models_module.StatusCard
 
 
 def _metric(
@@ -78,7 +81,7 @@ def _render_payload() -> tuple[str, dict[str, object]]:
 def test_background_paws_stay_inside_card() -> None:
     html = (ROOT / "templates/main.html").read_text(encoding="utf-8-sig")
     card_start = html.index('<div class="card">')
-    card_end = html.index("</div>\n\n</body>")
+    card_end = html.index("{% endmacro %}")
 
     for class_name in (
         "bg-tiny-paw",
@@ -113,6 +116,60 @@ def test_rendered_template_contains_paw_decorations() -> None:
 
     assert 'class="card"' in rendered
     assert rendered.count("bg-") >= 4
+
+
+def test_rendered_template_supports_multiple_cards() -> None:
+    html, payload = _render_payload()
+    payload["cards"] = [
+        {
+            "bot_name": "Local",
+            "metrics": payload["metrics"],
+            "cpu_name": "CPU",
+            "os_name": "OS",
+            "project_version": "AstrBot",
+            "plugin_count": "12",
+            "upload_speed": "1.0",
+            "download_speed": "2.0",
+            "dashboard_name": "Local",
+            "uptime": "00:00:01",
+            "error_message": "",
+            "version_label": "Version",
+            "plugin_label": "Plugins",
+            "plugin_suffix": " loaded",
+        },
+        {
+            "bot_name": "Remote",
+            "metrics": payload["metrics"],
+            "cpu_name": "CPU",
+            "os_name": "Linux",
+            "project_version": "SSH Remote",
+            "plugin_count": "Connected",
+            "upload_speed": "3.0",
+            "download_speed": "4.0",
+            "dashboard_name": "Remote",
+            "uptime": "00:00:02",
+            "error_message": "",
+            "version_label": "Source",
+            "plugin_label": "Status",
+            "plugin_suffix": "",
+        },
+    ]
+    payload["layout_class"] = "cards-combined"
+
+    rendered = Template(html).render(
+        **{
+            key: [
+                SimpleNamespace(**item) if isinstance(item, dict) else item
+                for item in value
+            ]
+            if key == "metrics"
+            else value
+            for key, value in payload.items()
+        }
+    )
+
+    assert 'class="cards-container cards-combined"' in rendered
+    assert rendered.count('class="card"') == 2
 
 
 @pytest.mark.asyncio
@@ -164,6 +221,95 @@ async def test_render_payload_uses_truncated_bot_name(
     _, payload = await renderer.build_render_data(SimpleNamespace())
 
     assert payload.bot_name == "SuperL...ayName"
+
+
+@pytest.mark.asyncio
+async def test_render_status_images_can_return_separate_images(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeResolver:
+        async def resolve(self, _event: object) -> str:
+            return "LocalBot"
+
+    class FakeDataSource:
+        def get_metrics(self) -> list[object]:
+            return [
+                Metric("icon-cpu", "CPU", "1.0%", 335.9),
+                Metric("icon-ram", "RAM", "1.00 / 2.00 GB", 169.6),
+            ]
+
+        async def get_cpu_name(self) -> str:
+            return "CPU"
+
+        def get_os_name(self) -> str:
+            return "OS"
+
+        def get_project_version(self, _event: object) -> str:
+            return "AstrBot"
+
+        async def get_plugin_counts(self) -> int:
+            return 1
+
+        def get_net_speed_kbs(self) -> tuple[float, float]:
+            return 0.0, 0.0
+
+        def get_uptime_text(self) -> str:
+            return "00:00:01"
+
+    class FakeRemoteSource:
+        async def collect_cards(self) -> list[object]:
+            return [
+                StatusCard(
+                    bot_name="Remote",
+                    metrics=[Metric("icon-cpu", "CPU", "2.0%", 332.5)],
+                    cpu_name="Remote CPU",
+                    os_name="Linux",
+                    project_version="SSH Remote",
+                    plugin_count="Connected",
+                    upload_speed="1.0",
+                    download_speed="2.0",
+                    dashboard_name="Remote",
+                    uptime="00:00:02",
+                    version_label="Source",
+                    plugin_label="Status",
+                    plugin_suffix="",
+                )
+            ]
+
+    rendered_payloads: list[dict[str, object]] = []
+
+    async def fake_html_render(
+        _html: str,
+        payload: dict[str, object],
+        **_kwargs: object,
+    ) -> str:
+        rendered_payloads.append(payload)
+        return f"image-{len(rendered_payloads)}"
+
+    monkeypatch.setattr(html_render_module, "get_random_file_data_uri", lambda **_: "")
+    monkeypatch.setattr(html_render_module, "inline_fonts_in_css", lambda css, _: css)
+
+    renderer = HtmlRender(
+        context=SimpleNamespace(),
+        config_manager=SimpleNamespace(
+            banner_paths=[],
+            remote_status=SimpleNamespace(enabled=True, render_mode="separate"),
+        ),
+        base_dir=ROOT,
+        plugin_data_dir=ROOT,
+        html_render=fake_html_render,
+        data_source=FakeDataSource(),
+        remote_data_source=FakeRemoteSource(),
+        bot_identity_resolver=FakeResolver(),
+    )
+
+    assert await renderer.render_status_images(SimpleNamespace()) == [
+        "image-1",
+        "image-2",
+    ]
+    assert len(rendered_payloads) == 2
+    assert rendered_payloads[0]["cards"] is None
+    assert rendered_payloads[1]["bot_name"] == "Remote"
 
 
 def test_bottom_paw_decorations_remain_visible_inside_card() -> None:

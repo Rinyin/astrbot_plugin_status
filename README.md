@@ -47,6 +47,7 @@
 ## ✨ 功能特性
 
 - 🖼️ **精美状态卡片** - 可视化展示 CPU、内存、磁盘、网络等系统状态
+- 🖧 **多服务器状态** - 可选通过 SSH 获取远程 Linux 服务器状态，并支持合并成一张图或分别发送
 - 🎨 **自定义背景** - 支持上传自定义背景图片，打造个性化状态卡片
 - 🤖 **LLM 智能分析** - 可选开启 AI 分析，自动解读系统状态
 - ⚡ **性能优化** - 静态资源缓存、轻量采样，降低系统开销
@@ -81,6 +82,12 @@
 | `auto_use_current_name` | 布尔值 | 自动获取机器人自身名称或标识；取不到时回退到平台实例 ID，再取不到时使用 `bot_name` | `true` |
 | `bot_name` | 字符串 | 显示在状态卡片上的机器人名称 | `AstrBot` |
 | `banner_image` | 文件列表 | 自定义状态背景图（支持 png/jpg/jpeg），可上传多张随机展示 | `[]` |
+| `enable_remote_status` | 布尔值 | 是否通过 SSH 获取远程服务器状态 | `false` |
+| `remote_status_render_mode` | 字符串 | 多服务器图片模式：`combined` 合并成一张图，`separate` 分别发送多张图 | `combined` |
+| `remote_servers` | 配置分组 | 远程服务器 1-5 的表单配置，支持密钥或密码登录 | 全部关闭 |
+| `remote_status_connect_timeout` | 整数 | SSH 连接超时秒数 | `8` |
+| `remote_status_command_timeout` | 整数 | 远程状态命令超时秒数 | `8` |
+| `remote_status_max_concurrency` | 整数 | 远程服务器最大并发采集数 | `3` |
 | `enable_llm_analysis` | 布尔值 | 是否在返回状态图后调用 LLM 进行智能分析 | `false` |
 | `vision_provider_id` | 字符串 | 识图模型 provider，留空时优先使用 AstrBot 全局图片描述模型 | `""` |
 | `comment_provider_id` | 字符串 | 文本转述 provider，留空时使用当前会话模型 | `""` |
@@ -116,6 +123,42 @@
 | aiocqhttp | OneBot `get_login_info.nickname` | 调用失败或昵称为空时使用 `event.get_platform_id()`，再取不到时使用 `bot_name` |
 
 ---
+
+### 远程服务器状态
+
+开启 `enable_remote_status` 后，`/status` 会先采集本机状态，再按“远程服务器配置”里的表单通过 SSH 并发采集远程 Linux 服务器状态。
+
+`remote_status_render_mode` 支持：
+
+- `combined`：本机和远程服务器状态卡拼成一张长图。
+- `separate`：本机与每台远程服务器分别渲染并依次发送。
+
+在 AstrBot 管理面板中配置远程服务器：
+
+1. 打开 `enable_remote_status`
+2. 设置 `remote_status_render_mode`
+3. 展开 `remote_servers` -> `server_1`
+4. 打开 `enabled`
+5. 填写 `host`、`port`、`username`
+6. 选择 `auth_type`
+7. 密钥登录填写 `key_path`；密码登录优先填写 `password_env`
+
+每个服务器槽位支持：
+
+| 字段 | 说明 |
+| --- | --- |
+| `enabled` | 是否启用该服务器，默认 `false`。 |
+| `name` | 状态卡标题；留空时使用 `host`。 |
+| `host` / `port` / `username` | SSH 连接信息。 |
+| `auth_type` | `key` 或 `password`。 |
+| `key_path` | 私钥路径；`auth_type` 为 `key` 时可填，留空时使用默认 SSH key/agent。 |
+| `key_passphrase_env` | 私钥口令环境变量。 |
+| `password` / `password_env` | 密码或密码环境变量。推荐使用环境变量。 |
+| `strict_host_key` | 是否校验 host key，默认 `true`。内网临时服务器可设为 `false`。 |
+| `known_hosts` | 自定义 known_hosts 文件路径。 |
+| `disk_path` | 远程磁盘统计路径，默认 `/`。 |
+
+远程采集失败时不会影响本机状态图；插件会为失败服务器生成一张错误状态卡。
 
 ## 📝 使用方法
 

@@ -72,6 +72,12 @@ body {
     font-family: 'ADLaM Display', sans-serif;
 }
 
+.cards-container {
+    width: 500px;
+    display: grid;
+    gap: 20px;
+}
+
 /* --- 头部波浪形裁剪 --- */
 .header {
     height: 280px;
@@ -263,6 +269,9 @@ body {
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0; /* 新增：修复flex布局下的文本溢出问题 */
+}
+.detail-error {
+    color: #C76666;
 }
 
 /* --- 底部 --- */

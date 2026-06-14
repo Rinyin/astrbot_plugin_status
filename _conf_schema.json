@@ -20,6 +20,642 @@
       "jpeg"
     ]
   },
+  "enable_remote_status": {
+    "type": "bool",
+    "description": "远程服务器状态",
+    "hint": "开启后，/status 会通过 SSH 获取下方远程服务器配置中的状态。",
+    "default": false
+  },
+  "remote_status_render_mode": {
+    "type": "string",
+    "description": "远程状态图片模式",
+    "hint": "combined 表示本机和远程服务器拼成一张图；separate 表示分别发送多张图。",
+    "options": [
+      "combined",
+      "separate"
+    ],
+    "default": "combined"
+  },
+  "remote_servers": {
+    "type": "object",
+    "description": "远程服务器配置",
+    "hint": "最多配置 5 台远程 Linux 服务器。开启某个服务器后填写 Host、用户名和登录方式即可。",
+    "items": {
+      "server_1": {
+        "type": "object",
+        "description": "远程服务器 1",
+        "items": {
+          "enabled": {
+            "type": "bool",
+            "description": "启用",
+            "default": false
+          },
+          "name": {
+            "type": "string",
+            "description": "显示名称",
+            "hint": "显示在状态卡标题上，留空时使用 Host。",
+            "condition": {
+              "enabled": true
+            },
+            "default": ""
+          },
+          "host": {
+            "type": "string",
+            "description": "Host",
+            "hint": "服务器 IP 或域名。",
+            "condition": {
+              "enabled": true
+            },
+            "default": ""
+          },
+          "port": {
+            "type": "int",
+            "description": "端口",
+            "condition": {
+              "enabled": true
+            },
+            "default": 22
+          },
+          "username": {
+            "type": "string",
+            "description": "用户名",
+            "condition": {
+              "enabled": true
+            },
+            "default": "root"
+          },
+          "auth_type": {
+            "type": "string",
+            "description": "登录方式",
+            "options": [
+              "key",
+              "password"
+            ],
+            "condition": {
+              "enabled": true
+            },
+            "default": "key"
+          },
+          "key_path": {
+            "type": "string",
+            "description": "私钥路径",
+            "hint": "登录方式为 key 时使用。留空则使用默认 SSH key/agent。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "key"
+            },
+            "default": ""
+          },
+          "key_passphrase_env": {
+            "type": "string",
+            "description": "私钥口令环境变量",
+            "hint": "私钥有口令时填写环境变量名，例如 STATUS_VPS1_KEY_PASSPHRASE。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "key"
+            },
+            "default": ""
+          },
+          "password_env": {
+            "type": "string",
+            "description": "密码环境变量",
+            "hint": "登录方式为 password 时推荐填写环境变量名，例如 STATUS_VPS1_PASSWORD。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "password"
+            },
+            "default": ""
+          },
+          "password": {
+            "type": "string",
+            "description": "密码",
+            "hint": "不推荐明文填写；优先使用“密码环境变量”。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "password"
+            },
+            "default": ""
+          },
+          "strict_host_key": {
+            "type": "bool",
+            "description": "校验 Host Key",
+            "hint": "正式环境建议开启；临时内网服务器可关闭。",
+            "condition": {
+              "enabled": true
+            },
+            "default": true
+          },
+          "known_hosts": {
+            "type": "string",
+            "description": "known_hosts 路径",
+            "hint": "可选，自定义 known_hosts 文件路径。",
+            "condition": {
+              "enabled": true,
+              "strict_host_key": true
+            },
+            "default": ""
+          },
+          "disk_path": {
+            "type": "string",
+            "description": "磁盘路径",
+            "hint": "远程磁盘统计路径。",
+            "condition": {
+              "enabled": true
+            },
+            "default": "/"
+          }
+        }
+      },
+      "server_2": {
+        "type": "object",
+        "description": "远程服务器 2",
+        "items": {
+          "enabled": {
+            "type": "bool",
+            "description": "启用",
+            "default": false
+          },
+          "name": {
+            "type": "string",
+            "description": "显示名称",
+            "hint": "显示在状态卡标题上，留空时使用 Host。",
+            "condition": {
+              "enabled": true
+            },
+            "default": ""
+          },
+          "host": {
+            "type": "string",
+            "description": "Host",
+            "hint": "服务器 IP 或域名。",
+            "condition": {
+              "enabled": true
+            },
+            "default": ""
+          },
+          "port": {
+            "type": "int",
+            "description": "端口",
+            "condition": {
+              "enabled": true
+            },
+            "default": 22
+          },
+          "username": {
+            "type": "string",
+            "description": "用户名",
+            "condition": {
+              "enabled": true
+            },
+            "default": "root"
+          },
+          "auth_type": {
+            "type": "string",
+            "description": "登录方式",
+            "options": [
+              "key",
+              "password"
+            ],
+            "condition": {
+              "enabled": true
+            },
+            "default": "key"
+          },
+          "key_path": {
+            "type": "string",
+            "description": "私钥路径",
+            "hint": "登录方式为 key 时使用。留空则使用默认 SSH key/agent。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "key"
+            },
+            "default": ""
+          },
+          "key_passphrase_env": {
+            "type": "string",
+            "description": "私钥口令环境变量",
+            "hint": "私钥有口令时填写环境变量名。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "key"
+            },
+            "default": ""
+          },
+          "password_env": {
+            "type": "string",
+            "description": "密码环境变量",
+            "hint": "登录方式为 password 时推荐填写环境变量名。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "password"
+            },
+            "default": ""
+          },
+          "password": {
+            "type": "string",
+            "description": "密码",
+            "hint": "不推荐明文填写；优先使用“密码环境变量”。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "password"
+            },
+            "default": ""
+          },
+          "strict_host_key": {
+            "type": "bool",
+            "description": "校验 Host Key",
+            "condition": {
+              "enabled": true
+            },
+            "default": true
+          },
+          "known_hosts": {
+            "type": "string",
+            "description": "known_hosts 路径",
+            "condition": {
+              "enabled": true,
+              "strict_host_key": true
+            },
+            "default": ""
+          },
+          "disk_path": {
+            "type": "string",
+            "description": "磁盘路径",
+            "condition": {
+              "enabled": true
+            },
+            "default": "/"
+          }
+        }
+      },
+      "server_3": {
+        "type": "object",
+        "description": "远程服务器 3",
+        "items": {
+          "enabled": {
+            "type": "bool",
+            "description": "启用",
+            "default": false
+          },
+          "name": {
+            "type": "string",
+            "description": "显示名称",
+            "condition": {
+              "enabled": true
+            },
+            "default": ""
+          },
+          "host": {
+            "type": "string",
+            "description": "Host",
+            "condition": {
+              "enabled": true
+            },
+            "default": ""
+          },
+          "port": {
+            "type": "int",
+            "description": "端口",
+            "condition": {
+              "enabled": true
+            },
+            "default": 22
+          },
+          "username": {
+            "type": "string",
+            "description": "用户名",
+            "condition": {
+              "enabled": true
+            },
+            "default": "root"
+          },
+          "auth_type": {
+            "type": "string",
+            "description": "登录方式",
+            "options": [
+              "key",
+              "password"
+            ],
+            "condition": {
+              "enabled": true
+            },
+            "default": "key"
+          },
+          "key_path": {
+            "type": "string",
+            "description": "私钥路径",
+            "condition": {
+              "enabled": true,
+              "auth_type": "key"
+            },
+            "default": ""
+          },
+          "key_passphrase_env": {
+            "type": "string",
+            "description": "私钥口令环境变量",
+            "condition": {
+              "enabled": true,
+              "auth_type": "key"
+            },
+            "default": ""
+          },
+          "password_env": {
+            "type": "string",
+            "description": "密码环境变量",
+            "condition": {
+              "enabled": true,
+              "auth_type": "password"
+            },
+            "default": ""
+          },
+          "password": {
+            "type": "string",
+            "description": "密码",
+            "hint": "不推荐明文填写；优先使用“密码环境变量”。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "password"
+            },
+            "default": ""
+          },
+          "strict_host_key": {
+            "type": "bool",
+            "description": "校验 Host Key",
+            "condition": {
+              "enabled": true
+            },
+            "default": true
+          },
+          "known_hosts": {
+            "type": "string",
+            "description": "known_hosts 路径",
+            "condition": {
+              "enabled": true,
+              "strict_host_key": true
+            },
+            "default": ""
+          },
+          "disk_path": {
+            "type": "string",
+            "description": "磁盘路径",
+            "condition": {
+              "enabled": true
+            },
+            "default": "/"
+          }
+        }
+      },
+      "server_4": {
+        "type": "object",
+        "description": "远程服务器 4",
+        "items": {
+          "enabled": {
+            "type": "bool",
+            "description": "启用",
+            "default": false
+          },
+          "name": {
+            "type": "string",
+            "description": "显示名称",
+            "condition": {
+              "enabled": true
+            },
+            "default": ""
+          },
+          "host": {
+            "type": "string",
+            "description": "Host",
+            "condition": {
+              "enabled": true
+            },
+            "default": ""
+          },
+          "port": {
+            "type": "int",
+            "description": "端口",
+            "condition": {
+              "enabled": true
+            },
+            "default": 22
+          },
+          "username": {
+            "type": "string",
+            "description": "用户名",
+            "condition": {
+              "enabled": true
+            },
+            "default": "root"
+          },
+          "auth_type": {
+            "type": "string",
+            "description": "登录方式",
+            "options": [
+              "key",
+              "password"
+            ],
+            "condition": {
+              "enabled": true
+            },
+            "default": "key"
+          },
+          "key_path": {
+            "type": "string",
+            "description": "私钥路径",
+            "condition": {
+              "enabled": true,
+              "auth_type": "key"
+            },
+            "default": ""
+          },
+          "key_passphrase_env": {
+            "type": "string",
+            "description": "私钥口令环境变量",
+            "condition": {
+              "enabled": true,
+              "auth_type": "key"
+            },
+            "default": ""
+          },
+          "password_env": {
+            "type": "string",
+            "description": "密码环境变量",
+            "condition": {
+              "enabled": true,
+              "auth_type": "password"
+            },
+            "default": ""
+          },
+          "password": {
+            "type": "string",
+            "description": "密码",
+            "hint": "不推荐明文填写；优先使用“密码环境变量”。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "password"
+            },
+            "default": ""
+          },
+          "strict_host_key": {
+            "type": "bool",
+            "description": "校验 Host Key",
+            "condition": {
+              "enabled": true
+            },
+            "default": true
+          },
+          "known_hosts": {
+            "type": "string",
+            "description": "known_hosts 路径",
+            "condition": {
+              "enabled": true,
+              "strict_host_key": true
+            },
+            "default": ""
+          },
+          "disk_path": {
+            "type": "string",
+            "description": "磁盘路径",
+            "condition": {
+              "enabled": true
+            },
+            "default": "/"
+          }
+        }
+      },
+      "server_5": {
+        "type": "object",
+        "description": "远程服务器 5",
+        "items": {
+          "enabled": {
+            "type": "bool",
+            "description": "启用",
+            "default": false
+          },
+          "name": {
+            "type": "string",
+            "description": "显示名称",
+            "condition": {
+              "enabled": true
+            },
+            "default": ""
+          },
+          "host": {
+            "type": "string",
+            "description": "Host",
+            "condition": {
+              "enabled": true
+            },
+            "default": ""
+          },
+          "port": {
+            "type": "int",
+            "description": "端口",
+            "condition": {
+              "enabled": true
+            },
+            "default": 22
+          },
+          "username": {
+            "type": "string",
+            "description": "用户名",
+            "condition": {
+              "enabled": true
+            },
+            "default": "root"
+          },
+          "auth_type": {
+            "type": "string",
+            "description": "登录方式",
+            "options": [
+              "key",
+              "password"
+            ],
+            "condition": {
+              "enabled": true
+            },
+            "default": "key"
+          },
+          "key_path": {
+            "type": "string",
+            "description": "私钥路径",
+            "condition": {
+              "enabled": true,
+              "auth_type": "key"
+            },
+            "default": ""
+          },
+          "key_passphrase_env": {
+            "type": "string",
+            "description": "私钥口令环境变量",
+            "condition": {
+              "enabled": true,
+              "auth_type": "key"
+            },
+            "default": ""
+          },
+          "password_env": {
+            "type": "string",
+            "description": "密码环境变量",
+            "condition": {
+              "enabled": true,
+              "auth_type": "password"
+            },
+            "default": ""
+          },
+          "password": {
+            "type": "string",
+            "description": "密码",
+            "hint": "不推荐明文填写；优先使用“密码环境变量”。",
+            "condition": {
+              "enabled": true,
+              "auth_type": "password"
+            },
+            "default": ""
+          },
+          "strict_host_key": {
+            "type": "bool",
+            "description": "校验 Host Key",
+            "condition": {
+              "enabled": true
+            },
+            "default": true
+          },
+          "known_hosts": {
+            "type": "string",
+            "description": "known_hosts 路径",
+            "condition": {
+              "enabled": true,
+              "strict_host_key": true
+            },
+            "default": ""
+          },
+          "disk_path": {
+            "type": "string",
+            "description": "磁盘路径",
+            "condition": {
+              "enabled": true
+            },
+            "default": "/"
+          }
+        }
+      }
+    }
+  },
+  "remote_status_connect_timeout": {
+    "type": "int",
+    "description": "远程 SSH 连接超时秒数",
+    "default": 8
+  },
+  "remote_status_command_timeout": {
+    "type": "int",
+    "description": "远程状态命令超时秒数",
+    "default": 8
+  },
+  "remote_status_max_concurrency": {
+    "type": "int",
+    "description": "远程服务器最大并发采集数",
+    "default": 3
+  },
   "enable_llm_analysis": {
     "type": "bool",
     "description": "LLM 分析",

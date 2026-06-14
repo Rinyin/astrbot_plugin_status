@@ -10,10 +10,10 @@ def test_status_service_delegates_rendering_to_html_render() -> None:
 
     assert "from .data_source import SystemDataSource" not in source
     assert "build_render_data" not in source
-    assert "render_status_image" in source
+    assert "render_status_images_with_cards" in source
     assert "build_status_text" in source
-    assert "self.html_renderer.render_status_image" in source
-    assert "self.html_renderer.build_status_text" in source
+    assert "self.html_renderer.render_status_images_with_cards" in source
+    assert "self.html_renderer.build_status_text_from_cards" in source
 
 
 def test_html_render_owns_status_data_and_rendering() -> None:
@@ -23,6 +23,8 @@ def test_html_render_owns_status_data_and_rendering() -> None:
     assert "class HtmlRender" in source
     assert "from .data_source import SystemDataSource" in source
     assert "async def render_status_image" in source
+    assert "async def render_status_images" in source
+    assert "async def render_status_images_with_cards" in source
     assert "async def build_status_text" in source
     assert "async def build_render_data" in source
     assert "build_render_data" not in init_source

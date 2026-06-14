@@ -35,14 +35,22 @@ class StatusService:
         self, event: AstrMessageEvent
     ) -> mcp.types.CallToolResult:
         """LLM tool handler：发送状态图，并返回可供模型读取的文本摘要。"""
+        cards = []
         try:
-            image_url = await self.html_renderer.render_status_image(event)
+            (
+                image_urls,
+                cards,
+            ) = await self.html_renderer.render_status_images_with_cards(event)
             try:
-                await StarTools.send_message(
-                    session=event.session,
-                    message_chain=MessageChain().url_image(image_url),
+                for image_url in image_urls:
+                    await StarTools.send_message(
+                        session=event.session,
+                        message_chain=MessageChain().url_image(image_url),
+                    )
+                logger.info(
+                    f"{len(image_urls)} status image(s) sent to user via "
+                    "StarTools.send_message()"
                 )
-                logger.info("Status image sent to user via StarTools.send_message()")
             except Exception as e:
                 logger.warning(
                     f"Failed to send image via StarTools.send_message() to session {event.session}: {e}"
@@ -55,7 +63,11 @@ class StatusService:
                 content=[
                     mcp.types.TextContent(
                         type="text",
-                        text=await self.html_renderer.build_status_text(event),
+                        text=(
+                            self.html_renderer.build_status_text_from_cards(cards)
+                            if cards
+                            else await self.html_renderer.build_status_text(event)
+                        ),
                     )
                 ]
             )
@@ -70,21 +82,24 @@ class StatusService:
     async def show_status(self, event: AstrMessageEvent) -> AsyncIterator[Any]:
         """处理 /status 命令，先返回状态图，再按配置追加 LLM 分析。"""
         try:
-            image_url = await self.html_renderer.render_status_image(event)
+            image_urls, _ = await self.html_renderer.render_status_images_with_cards(
+                event
+            )
         except Exception:
             logger.exception("状态图片渲染失败")
             yield event.plain_result("状态图片渲染失败，请稍后再试。")
             return
 
-        yield event.image_result(image_url)
+        for image_url in image_urls:
+            yield event.image_result(image_url)
 
-        async for result in self.analyze_status_image(event, image_url):
+        async for result in self.analyze_status_image(event, image_urls):
             yield result
 
     async def analyze_status_image(
         self,
         event: AstrMessageEvent,
-        image_url: str,
+        image_urls: list[str],
     ) -> AsyncIterator[Any]:
         llm_config = self.config_manager.llm_analysis
         if not llm_config.enabled:
@@ -109,7 +124,7 @@ class StatusService:
                 vision_resp = await self.context.llm_generate(
                     chat_provider_id=v_pid,
                     prompt=llm_config.vision_prompt,
-                    image_urls=[image_url],
+                    image_urls=image_urls,
                 )
             description = (
                 (vision_resp.completion_text or "").strip() if vision_resp else ""

@@ -32,6 +32,7 @@ Windows PowerShell：
 | 渲染模板 / 资源 | `ruff check`、语法检查 | `/status` 或 `/状态` 手工生成图片 | 关注 T2I、字体内联、默认图片缺失。 |
 | 配置 schema | `ruff check`、相关配置测试 | README 与配置文档同步核对 | 旧配置是否还能被容忍。 |
 | LLM 分析 | `ruff check`、相关测试 | 视觉模型缺失、转述模型缺失、prompt 替换 | provider fallback 要可观测。 |
+| 远程 SSH 采集 | `ruff check`、远程解析与错误卡测试 | 使用真实 Linux 服务器手工验证 `/status` | 不要让单台远程失败中断本机状态。 |
 
 ## 高风险改动清单
 
@@ -42,6 +43,7 @@ Windows PowerShell：
 | HTML/CSS 变量名 | 图片或角色资源不显示 | 手工验证 T2I 输出。 |
 | 网络速度采样 | 首次速度、差值或单位异常 | 覆盖首次采样和连续采样。 |
 | provider fallback | 分析误用模型或静默失败 | 覆盖配置优先级和缺失提示。 |
+| 远程服务器凭据 | 泄露密码、口令或私钥路径误用 | 优先用环境变量，日志不得输出 secret 值。 |
 
 ## T2I 回归
 
